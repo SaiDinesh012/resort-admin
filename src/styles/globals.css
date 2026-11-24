@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+@theme {
+  /* ─── Royal Blue Brand Palette (#011D7E) ─────────────────── */
+  --color-primary: #011D7E;
+  --color-primary-dark: #00114D;
+  --color-primary-light: #0D2F9E;
+
+  /* ─── Champagne Cream / Secondary ─────────────────────────── */
+  --color-secondary: #F1EDE2;
+  --color-secondary-dark: #E2D9C4;
+  --color-secondary-light: #F9F7F1;
+
+  /* ─── Royal Gold (#E4C950) ─────────────────────────────────── */
+  --color-accent: #E4C950;
+  --color-accent-dark: #C5A51E;
+  --color-accent-light: #F3E17E;
+
+  /* ─── Royal Slate — Secondary UI Color ────────────────────── */
+  --color-sage: #546E8A;
+  --color-sage-light: #7A94B0;
+  --color-sage-dark: #384E66;
+
+  /* ─── Backgrounds ─────────────────────────────────────────── */
+  --color-background: #F8F9FD;
+  --color-surface: #FFFFFF;
+  --color-ivory: #F8F9FD;
+  --color-warm-white: #FFFFFF;
+  --color-beige: #F1EDE2;
+
+  /* ─── Text ────────────────────────────────────────────────── */
+  --color-charcoal: #0B132B;
+  --color-warm-gray: #5A6578;
+
+  /* ─── UI ──────────────────────────────────────────────────── */
+  --color-border: #E2E6EE;
+  --color-success: #1E8E5A;
+  --color-error: #D13838;
+  --color-warning: #D9822B;
+
+  /* ─── Typography ──────────────────────────────────────────── */
+  --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #F8F9FD;
+    color: #0B132B;
+    font-family: "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #0B132B;
+    line-height: 1.2;
+  }
+
+  * {
+    border-color: #E2E6EE;
+  }
+
+  input, textarea, select {
+    font-family: "Inter", system-ui, sans-serif;
+  }
+
+  /* Smooth link transitions */
+  a {
+    transition: color 0.2s ease, opacity 0.2s ease;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Skeleton loading shimmer */
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      #edf0f7 25%,
+      #e2e6f0 50%,
+      #edf0f7 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.8s infinite;
+  }
+
+  /* Editorial section divider */
+  .section-divider {
+    width: 40px;
+    height: 1px;
+    background-color: #E4C950;
+    margin: 0 auto;
+  }
+
+  /* Subtle gold underline for headings */
+  .heading-accent::after {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 1px;
+    background-color: #E4C950;
+    margin-top: 12px;
+  }
+
+  /* Slow hero image zoom animation */
+  .animate-slow-zoom {
+    animation: slowKenBurns 20s cubic-bezier(0.25, 1, 0.5, 1) infinite alternate;
+    will-change: transform;
+  }
+
+  .animate-ken-burns {
+    animation: slowKenBurns 24s cubic-bezier(0.25, 1, 0.5, 1) infinite alternate;
+    will-change: transform;
+  }
+
+  /* Fade up on scroll */
+  .animate-fade-up {
+    animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Luxury Glass Container */
+  .luxury-glass {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 20px 40px -15px rgba(11, 19, 43, 0.08), 0 0 1px 1px rgba(228, 201, 80, 0.15);
+  }
+
+  .luxury-dark-glass {
+    background: rgba(0, 17, 77, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Hairline gold hover line */
+  .hairline-gold {
+    width: 24px;
+    height: 1.5px;
+    background-color: #E4C950;
+    transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .group:hover .hairline-gold {
+    width: 48px;
+  }
+
+  /* Luxury card lift */
+  .luxury-card {
+    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s ease;
+  }
+  .luxury-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 35px -10px rgba(1, 29, 126, 0.09);
+    border-color: rgba(228, 201, 80, 0.4);
+  }
+}
+
+@keyframes slowKenBurns {
+  0% { transform: scale(1.08) translate3d(0, 0, 0); }
+  50% { transform: scale(1.02) translate3d(-0.4%, -0.4%, 0); }
+  100% { transform: scale(1.08) translate3d(0, 0, 0); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes slowZoom {
+  0% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes fadeUp {
+  0% { opacity: 0; transform: translateY(28px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Custom scrollbar for admin sidebar */
+.admin-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.admin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+  border-radius: 4px;
+}
+.admin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,0.3);
+}
