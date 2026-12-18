@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { Upload, Search, Grid, List, Trash2, Loader2, X, Check, Cloud, FileImage } from "lucide-react";
 import { Modal } from "@/components/shared/Modal";
+import { uploadImageFile } from "@/lib/mediaUpload";
 import type { MediaItem } from "@/types/media";
 
 export default function MediaLibraryPage() {
@@ -72,28 +73,29 @@ export default function MediaLibraryPage() {
     try {
       setSaving(true);
 
-      let payload: any = {
-        title: newMediaData.title,
-        altText: newMediaData.altText,
-        category: newMediaData.category,
-        fileName: newMediaData.fileName,
-      };
-
-      if (previewUrl && selectedFile) {
-        payload.fileData = previewUrl; // base64 string for direct Cloudinary upload
+      if (selectedFile) {
+        await uploadImageFile(selectedFile, {
+          category: newMediaData.category,
+          title: newMediaData.title || selectedFile.name,
+          altText: newMediaData.altText || newMediaData.title || selectedFile.name,
+        });
       } else {
-        payload.url = newMediaData.url; // Remote URL upload to Cloudinary
-      }
+        const res = await fetch("/api/media", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: newMediaData.title,
+            altText: newMediaData.altText,
+            category: newMediaData.category,
+            fileName: newMediaData.fileName,
+            url: newMediaData.url,
+          }),
+        });
 
-      const res = await fetch("/api/media", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || "Failed to upload asset");
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Failed to save asset");
+        }
       }
 
       setIsAddModalOpen(false);

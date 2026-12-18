@@ -70,8 +70,8 @@ export default function SettingsPage() {
     heroImage: "https://images.unsplash.com/photo-1448375240586-882707db888b?w=1920&q=90",
     taxRate: 18,
     currency: "INR",
-    gaMeasurementId: "G-VNP8899XX",
-    gtmContainerId: "GTM-VNP123",
+    gaMeasurementId: "",
+    gtmContainerId: "",
     razorpayKeyId: "rzp_test_9876543210ABC",
     smtpSender: "Royalgrandin Resort Reservations",
   });

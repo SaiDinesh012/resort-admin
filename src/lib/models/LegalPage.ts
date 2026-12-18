@@ -8,6 +8,14 @@ export interface ILegalPage extends Document {
   lastUpdated: string;
   status: "published" | "draft";
   order: number;
+  previousSlugs?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +33,14 @@ const LegalPageSchema = new Schema<ILegalPage>(
       default: "published",
     },
     order: { type: Number, default: 0 },
+    previousSlugs: { type: [String], default: [] },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

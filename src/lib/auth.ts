@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 
 const SESSION_SECRET =
   process.env.ADMIN_SESSION_SECRET ||
@@ -10,9 +12,6 @@ export interface AdminSessionUser {
   exp: number;
 }
 
-/**
- * Creates an HMAC-SHA256 signed session token
- */
 export function signSessionToken(
   payload: { email: string; role?: string },
   expiresInDays = 7
@@ -31,9 +30,6 @@ export function signSessionToken(
   return `${encodedData}.${signature}`;
 }
 
-/**
- * Verifies an HMAC-SHA256 signed session token
- */
 export function verifySessionToken(token: string): AdminSessionUser | null {
   try {
     if (!token || typeof token !== "string") return null;
@@ -46,7 +42,6 @@ export function verifySessionToken(token: string): AdminSessionUser | null {
       .update(encodedData)
       .digest("base64url");
 
-    // Constant-time comparison to prevent timing attacks
     const sigBuffer = Buffer.from(signature);
     const expectedBuffer = Buffer.from(expectedSignature);
     if (sigBuffer.length !== expectedBuffer.length) return null;
@@ -56,8 +51,8 @@ export function verifySessionToken(token: string): AdminSessionUser | null {
       Buffer.from(encodedData, "base64url").toString("utf8")
     );
 
-    // Check expiration
-    if (!data.exp || data.exp < Math.floor(Date.now() / 1000)) {
+    const expSeconds = data.exp > 1e12 ? Math.floor(data.exp / 1000) : data.exp;
+    if (!expSeconds || expSeconds < Math.floor(Date.now() / 1000)) {
       return null;
     }
 
@@ -65,4 +60,42 @@ export function verifySessionToken(token: string): AdminSessionUser | null {
   } catch {
     return null;
   }
+}
+
+export async function getAdminSession(request?: Request): Promise<AdminSessionUser | null> {
+  try {
+    if (request) {
+      const authHeader = request.headers.get("authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        const bearerSession = verifySessionToken(authHeader.slice(7));
+        if (bearerSession && bearerSession.role === "admin") return bearerSession;
+      }
+      const cookieHeader = request.headers.get("cookie") || "";
+      const match = cookieHeader.match(/(?:^|;\s*)admin_session=([^;]+)/);
+      if (match?.[1]) {
+        const cookieSession = verifySessionToken(decodeURIComponent(match[1]));
+        if (cookieSession && cookieSession.role === "admin") return cookieSession;
+      }
+    }
+
+    const cookieStore = await cookies();
+    const token = cookieStore.get("admin_session")?.value;
+    if (!token) return null;
+    const session = verifySessionToken(token);
+    if (!session || session.role !== "admin") return null;
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+export async function requireAdminApi(request?: Request): Promise<NextResponse | null> {
+  const session = await getAdminSession(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Unauthorized. Administrator login is required." },
+      { status: 401 }
+    );
+  }
+  return null;
 }

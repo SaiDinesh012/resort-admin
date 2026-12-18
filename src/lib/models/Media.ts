@@ -7,11 +7,15 @@ export interface IMedia extends Document {
   fileName: string;
   url: string;
   thumbnailUrl: string;
-  category: "resort" | "rooms" | "packages" | "activities" | "blog" | "seo";
+  objectKey?: string;
+  cdnUrl?: string;
+  storageProvider?: "s3" | "cloudinary" | "external";
+  mimeType?: string;
+  category: "resort" | "rooms" | "packages" | "activities" | "blog" | "seo" | "branding";
   width: number;
   height: number;
   fileSizeKb: number;
-  format: "jpg" | "png" | "webp" | "avif";
+  format: "jpg" | "jpeg" | "png" | "webp" | "avif" | "svg";
   usedIn: string[];
   isPrimary: boolean;
 }
@@ -24,9 +28,17 @@ const MediaSchema = new Schema<IMedia>(
     fileName: { type: String, required: true },
     url: { type: String, required: true },
     thumbnailUrl: { type: String, required: true },
+    objectKey: { type: String, default: "" },
+    cdnUrl: { type: String, default: "" },
+    storageProvider: {
+      type: String,
+      enum: ["s3", "cloudinary", "external"],
+      default: "s3",
+    },
+    mimeType: { type: String, default: "image/jpeg" },
     category: {
       type: String,
-      enum: ["resort", "rooms", "packages", "activities", "blog", "seo"],
+      enum: ["resort", "rooms", "packages", "activities", "blog", "seo", "branding"],
       default: "resort",
     },
     width: { type: Number, default: 1200 },
@@ -34,7 +46,7 @@ const MediaSchema = new Schema<IMedia>(
     fileSizeKb: { type: Number, default: 250 },
     format: {
       type: String,
-      enum: ["jpg", "png", "webp", "avif"],
+      enum: ["jpg", "jpeg", "png", "webp", "avif", "svg"],
       default: "jpg",
     },
     usedIn: { type: [String], default: [] },

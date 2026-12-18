@@ -10,7 +10,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0",
+    "@ckeditor/ckeditor5-react": "^12.0.0",
     "@types/recharts": "^1.8.29",
+    "@types/sanitize-html": "^2.16.2",
+    "ckeditor5": "^49.3.1",
     "cloudinary": "^2.11.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.37.0",
@@ -19,6 +24,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "recharts": "^3.10.1",
+    "sanitize-html": "^2.19.0",
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {

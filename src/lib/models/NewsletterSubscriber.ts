@@ -1,4 +1,4 @@
-import mongoose, { Schema, Document } from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
 
 export interface INewsletterSubscriber extends Document {
   email: string;
@@ -38,8 +38,11 @@ const NewsletterSubscriberSchema = new Schema<INewsletterSubscriber>(
   }
 );
 
-export default mongoose.models.NewsletterSubscriber ||
+const NewsletterSubscriber: Model<INewsletterSubscriber> =
+  (mongoose.models.NewsletterSubscriber as Model<INewsletterSubscriber>) ||
   mongoose.model<INewsletterSubscriber>(
     "NewsletterSubscriber",
     NewsletterSubscriberSchema
   );
+
+export default NewsletterSubscriber;

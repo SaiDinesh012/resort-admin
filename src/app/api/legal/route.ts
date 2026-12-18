@@ -2,22 +2,32 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import LegalPage from "@/lib/models/LegalPage";
 import { initialLegalPolicies } from "@/data/mock/legal";
+import { getAdminSession, requireAdminApi } from "@/lib/auth";
+import { createWithUniqueSlug } from "@/lib/slug";
+import { sanitizePlainText, sanitizeRichText } from "@/lib/sanitize";
 
 export async function GET(request: Request) {
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
+    const isAdmin = Boolean(await getAdminSession(request));
 
     const query: any = {};
-    if (status && status !== "all") query.status = status;
+    if (status && status !== "all") {
+      query.status = status;
+    } else if (!isAdmin) {
+      query.status = "published";
+    }
 
     let pages = await LegalPage.find(query).sort({ order: 1, createdAt: 1 });
 
-    // Seed defaults into MongoDB if collection is currently empty
-    if (pages.length === 0 && Object.keys(query).length === 0) {
-      await LegalPage.insertMany(initialLegalPolicies);
-      pages = await LegalPage.find({}).sort({ order: 1, createdAt: 1 });
+    if (pages.length === 0 && !status) {
+      const total = await LegalPage.countDocuments();
+      if (total === 0) {
+        await LegalPage.insertMany(initialLegalPolicies);
+        pages = await LegalPage.find(query).sort({ order: 1, createdAt: 1 });
+      }
     }
 
     return NextResponse.json(pages);
@@ -31,6 +41,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const authError = await requireAdminApi(request);
+  if (authError) return authError;
+
   try {
     await connectDB();
     const body = await request.json();
@@ -42,27 +55,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const slug =
-      body.slug ||
-      body.title
-        .toLowerCase()
-        .replace(/\s+/g, "-")
-        .replace(/[^\w-]/g, "");
-
-    const existing = await LegalPage.findOne({ slug });
-    if (existing) {
-      return NextResponse.json(
-        { error: "A legal page with this slug already exists." },
-        { status: 409 }
-      );
-    }
-
-    const newPage = await LegalPage.create({
+    const newPage = await createWithUniqueSlug(LegalPage, body.slug || body.title, (slug) => ({
       ...body,
       slug,
+      title: sanitizePlainText(body.title),
+      subtitle: sanitizePlainText(body.subtitle || ""),
+      content: sanitizeRichText(body.content),
+      seoTitle: sanitizePlainText(body.seoTitle || ""),
+      seoDescription: sanitizePlainText(body.seoDescription || ""),
+      ogTitle: sanitizePlainText(body.ogTitle || ""),
+      ogDescription: sanitizePlainText(body.ogDescription || ""),
+      canonicalUrl: sanitizePlainText(body.canonicalUrl || ""),
       lastUpdated: body.lastUpdated || "October 2026",
       status: body.status || "published",
-    });
+    }));
 
     return NextResponse.json(newPage, { status: 201 });
   } catch (error: any) {

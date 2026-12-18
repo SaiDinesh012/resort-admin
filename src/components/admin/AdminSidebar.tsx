@@ -83,6 +83,8 @@ const navItems = [
     label: "Content",
     icon: "FileText",
     children: [
+      { label: "Homepage & Pages CMS", href: "/admin/cms" },
+      { label: "Footer Management", href: "/admin/footer" },
       { label: "Experiences", href: "/admin/content?tab=experiences" },
       { label: "Guest Inquiries", href: "/admin/content?tab=inquiries" },
       { label: "Blog & Stories", href: "/admin/content?tab=blog" },

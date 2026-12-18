@@ -2,35 +2,54 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Setting from "@/lib/models/Setting";
 import cloudinary from "@/lib/cloudinary";
+import { requireAdminApi } from "@/lib/auth";
+import { isS3Configured, uploadBufferToS3 } from "@/lib/s3";
 
 export async function POST(request: Request) {
+  const authError = await requireAdminApi(request);
+  if (authError) return authError;
+
   try {
     await connectDB();
     const body = await request.json();
-    const imageToUpload = body.fileData || body.url;
+    const { fileData, url } = body;
 
+    const imageToUpload = fileData || url;
     if (!imageToUpload) {
-      return NextResponse.json({ error: "No image file data or URL provided" }, { status: 400 });
+      return NextResponse.json({ error: "No image file or URL provided" }, { status: 400 });
     }
 
-    let finalLogoUrl = body.url;
+    let finalLogoUrl = url;
 
-    if (imageToUpload.startsWith("data:image/") || !body.url) {
-      try {
+    if (typeof imageToUpload === "string" && imageToUpload.startsWith("data:image/")) {
+      if (isS3Configured()) {
+        const match = imageToUpload.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+        if (!match) {
+          return NextResponse.json({ error: "Invalid image data format" }, { status: 400 });
+        }
+        const uploaded = await uploadBufferToS3({
+          buffer: Buffer.from(match[2], "base64"),
+          fileName: "royalgrandin-logo",
+          mimeType: match[1],
+          category: "branding",
+        });
+        finalLogoUrl = uploaded.publicUrl;
+      } else if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY) {
         const uploadRes = await cloudinary.uploader.upload(imageToUpload, {
           folder: "resort-booking/logo",
           resource_type: "auto",
         });
         finalLogoUrl = uploadRes.secure_url;
-      } catch (cloudErr: any) {
-        console.error("Cloudinary logo upload error:", cloudErr);
-        return NextResponse.json({ error: "Failed to upload image to Cloudinary: " + cloudErr.message }, { status: 500 });
+      } else {
+        return NextResponse.json(
+          { error: "Amazon S3 is not configured to upload logo files." },
+          { status: 503 }
+        );
       }
     }
 
-    // Save directly to site_config setting
     const key = "site_config";
-    let existing = await Setting.findOne({ key });
+    const existing = await Setting.findOne({ key });
     const existingVal = (existing && existing.value ? existing.value : {}) as Record<string, any>;
     const updatedValue = { ...existingVal, logoUrl: finalLogoUrl };
 
@@ -47,6 +66,9 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     console.error("Error uploading logo:", error);
-    return NextResponse.json({ error: error.message || "Failed to upload logo" }, { status: 500 });
+    return NextResponse.json(
+      { error: error.message || "Failed to upload logo" },
+      { status: 500 }
+    );
   }
 }

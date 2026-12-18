@@ -16,6 +16,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { initialLegalPolicies } from "@/data/mock/legal";
+import { RichTextEditor } from "@/components/admin/RichTextEditor";
 
 interface LegalDoc {
   slug: string;
@@ -24,6 +25,13 @@ interface LegalDoc {
   content: string;
   lastUpdated: string;
   status: "published" | "draft";
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
 }
 
 export default function AdminLegalManagementPage() {
@@ -43,6 +51,13 @@ export default function AdminLegalManagementPage() {
     content: "",
     lastUpdated: "October 2026",
     status: "published",
+    seoTitle: "",
+    seoDescription: "",
+    canonicalUrl: "",
+    ogTitle: "",
+    ogDescription: "",
+    robotsIndex: true,
+    robotsFollow: true,
   });
 
   // Fetch policies
@@ -61,13 +76,29 @@ export default function AdminLegalManagementPage() {
           content: current.content,
           lastUpdated: current.lastUpdated || "October 2026",
           status: current.status || "published",
+          seoTitle: current.seoTitle || "",
+          seoDescription: current.seoDescription || "",
+          canonicalUrl: current.canonicalUrl || "",
+          ogTitle: current.ogTitle || "",
+          ogDescription: current.ogDescription || "",
+          robotsIndex: current.robotsIndex !== false,
+          robotsFollow: current.robotsFollow !== false,
         });
         setSelectedSlug(current.slug);
       } else {
         // Fallback to initial seed
         setPolicies(initialLegalPolicies);
         const first = initialLegalPolicies[0];
-        setFormData(first);
+        setFormData({
+          ...first,
+          seoTitle: "",
+          seoDescription: "",
+          canonicalUrl: "",
+          ogTitle: "",
+          ogDescription: "",
+          robotsIndex: true,
+          robotsFollow: true,
+        });
         setSelectedSlug(first.slug);
       }
     } catch (err) {
@@ -95,6 +126,13 @@ export default function AdminLegalManagementPage() {
         content: policy.content,
         lastUpdated: policy.lastUpdated || "October 2026",
         status: policy.status || "published",
+        seoTitle: policy.seoTitle || "",
+        seoDescription: policy.seoDescription || "",
+        canonicalUrl: policy.canonicalUrl || "",
+        ogTitle: policy.ogTitle || "",
+        ogDescription: policy.ogDescription || "",
+        robotsIndex: policy.robotsIndex !== false,
+        robotsFollow: policy.robotsFollow !== false,
       });
     }
   };
@@ -117,10 +155,13 @@ export default function AdminLegalManagementPage() {
         throw new Error(result.error || "Failed to update legal policy");
       }
 
+      const savedDoc = result.page || formData;
+      const nextSlug = savedDoc.slug || selectedSlug;
       setSavedSuccess(true);
-      // update local list
+      setSelectedSlug(nextSlug);
+      setFormData((prev) => ({ ...prev, ...savedDoc, slug: nextSlug }));
       setPolicies((prev) =>
-        prev.map((p) => (p.slug === selectedSlug ? { ...p, ...formData } : p))
+        prev.map((p) => (p.slug === selectedSlug ? { ...p, ...savedDoc, slug: nextSlug } : p))
       );
       setTimeout(() => setSavedSuccess(false), 4000);
     } catch (err: any) {
@@ -342,19 +383,89 @@ export default function AdminLegalManagementPage() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block font-semibold text-charcoal">
-                    Policy Content (Markdown / Text) *
+                    Policy Content (CKEditor 5 Rich Text) *
                   </label>
                   <span className="text-[11px] text-warm-gray">
-                    Supports <code>## Heading</code>, <code>- List items</code>, and <code>**bold text**</code>
+                    Sanitized automatically before storage & public rendering
                   </span>
                 </div>
-                <textarea
-                  required
-                  rows={16}
+                <RichTextEditor
                   value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  className="w-full px-4 py-3 rounded border border-border bg-background font-mono text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-primary"
+                  onChange={(html) => setFormData({ ...formData, content: html })}
+                  minHeight={340}
+                  uploadCategory="resort"
+                  placeholder="Write policy headings, sections, bullet lists, and tables..."
                 />
+              </div>
+
+              <div className="p-4 rounded-lg border border-border bg-background/70 space-y-3">
+                <div className="font-bold text-primary text-[11px] uppercase tracking-wider">
+                  SEO Metadata & URL Slug
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">
+                      URL Slug <span className="text-[10px] text-amber-600">(changing creates 301 redirect)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.slug}
+                      onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                      className="w-full px-3 py-2 rounded border border-border bg-white font-mono text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">SEO Title</label>
+                    <input
+                      type="text"
+                      value={formData.seoTitle || ""}
+                      onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
+                      placeholder={`${formData.title || "Policy"} | Royalgrandin Resort`}
+                      className="w-full px-3 py-2 rounded border border-border bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">Meta Description</label>
+                    <input
+                      type="text"
+                      value={formData.seoDescription || ""}
+                      onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
+                      className="w-full px-3 py-2 rounded border border-border bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">Canonical URL</label>
+                    <input
+                      type="text"
+                      value={formData.canonicalUrl || ""}
+                      onChange={(e) => setFormData({ ...formData, canonicalUrl: e.target.value })}
+                      placeholder={`/legal/${formData.slug}`}
+                      className="w-full px-3 py-2 rounded border border-border bg-white font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-charcoal">
+                    <input
+                      type="checkbox"
+                      checked={formData.robotsIndex !== false}
+                      onChange={(e) => setFormData({ ...formData, robotsIndex: e.target.checked })}
+                      className="accent-primary"
+                    />
+                    Allow Index
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-charcoal">
+                    <input
+                      type="checkbox"
+                      checked={formData.robotsFollow !== false}
+                      onChange={(e) => setFormData({ ...formData, robotsFollow: e.target.checked })}
+                      className="accent-primary"
+                    />
+                    Allow Follow
+                  </label>
+                </div>
               </div>
 
               <div className="pt-4 border-t border-border flex justify-end">
@@ -386,39 +497,46 @@ export default function AdminLegalManagementPage() {
               </div>
 
               <div className="space-y-6 text-sm text-charcoal leading-relaxed">
-                {formData.content.split("\n\n").map((block, i) => {
-                  if (block.startsWith("## ")) {
+                {/<[a-z][\s\S]*>/i.test(formData.content) ? (
+                  <div
+                    className="prose prose-slate max-w-none text-sm leading-relaxed text-warm-gray [&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-primary [&_h2]:pt-3 [&_h2]:border-b [&_h2]:border-border [&_h2]:pb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                    dangerouslySetInnerHTML={{ __html: formData.content }}
+                  />
+                ) : (
+                  formData.content.split("\n\n").map((block, i) => {
+                    if (block.startsWith("## ")) {
+                      return (
+                        <h2 key={i} className="font-serif text-xl font-semibold text-primary pt-3 border-b border-border pb-1">
+                          {block.replace("## ", "")}
+                        </h2>
+                      );
+                    }
+                    if (block.startsWith("- ")) {
+                      const items = block.split("\n").filter((l) => l.trim().startsWith("- "));
+                      return (
+                        <ul key={i} className="list-disc pl-5 space-y-1.5 text-warm-gray">
+                          {items.map((item, idx) => (
+                            <li
+                              key={idx}
+                              dangerouslySetInnerHTML={{
+                                __html: item.replace(/^- /, "").replace(/\*\*(.*?)\*\*/g, '<strong class="text-charcoal font-semibold">$1</strong>'),
+                              }}
+                            />
+                          ))}
+                        </ul>
+                      );
+                    }
                     return (
-                      <h2 key={i} className="font-serif text-xl font-semibold text-primary pt-3 border-b border-border pb-1">
-                        {block.replace("## ", "")}
-                      </h2>
+                      <p
+                        key={i}
+                        className="text-warm-gray"
+                        dangerouslySetInnerHTML={{
+                          __html: block.replace(/\*\*(.*?)\*\*/g, '<strong class="text-charcoal font-semibold">$1</strong>'),
+                        }}
+                      />
                     );
-                  }
-                  if (block.startsWith("- ")) {
-                    const items = block.split("\n").filter((l) => l.trim().startsWith("- "));
-                    return (
-                      <ul key={i} className="list-disc pl-5 space-y-1.5 text-warm-gray">
-                        {items.map((item, idx) => (
-                          <li
-                            key={idx}
-                            dangerouslySetInnerHTML={{
-                              __html: item.replace(/^- /, "").replace(/\*\*(.*?)\*\*/g, '<strong class="text-charcoal font-semibold">$1</strong>'),
-                            }}
-                          />
-                        ))}
-                      </ul>
-                    );
-                  }
-                  return (
-                    <p
-                      key={i}
-                      className="text-warm-gray"
-                      dangerouslySetInnerHTML={{
-                        __html: block.replace(/\*\*(.*?)\*\*/g, '<strong class="text-charcoal font-semibold">$1</strong>'),
-                      }}
-                    />
-                  );
-                })}
+                  })
+                )}
               </div>
             </div>
           )}

@@ -16,6 +16,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { RichTextEditor } from "@/components/admin/RichTextEditor";
+import { uploadImageFile } from "@/lib/mediaUpload";
 import { formatCurrency } from "@/lib/utils";
 import type { Room } from "@/types/room";
 
@@ -33,6 +35,7 @@ export default function RoomsManagementPage() {
 
   const [formData, setFormData] = useState({
     name: "",
+    slug: "",
     type: "Deluxe Room",
     description: "",
     longDescription: "",
@@ -42,11 +45,19 @@ export default function RoomsManagementPage() {
     maxAdults: 2,
     maxChildren: 0,
     maxOccupancy: 2,
+    inventory: 5,
     beds: "",
     amenities: "",
     images: [] as string[],
     status: "available" as Room["status"],
     featured: false,
+    seoTitle: "",
+    seoDescription: "",
+    canonicalUrl: "",
+    ogTitle: "",
+    ogDescription: "",
+    robotsIndex: true,
+    robotsFollow: true,
   });
 
   const fetchRooms = async (isManual = false) => {
@@ -76,6 +87,7 @@ export default function RoomsManagementPage() {
     setUploadError(null);
     setFormData({
       name: "",
+      slug: "",
       type: "Deluxe Room",
       description: "",
       longDescription: "",
@@ -85,20 +97,29 @@ export default function RoomsManagementPage() {
       maxAdults: 2,
       maxChildren: 0,
       maxOccupancy: 2,
+      inventory: 5,
       beds: "",
       amenities: "",
       images: [],
       status: "available",
       featured: false,
+      seoTitle: "",
+      seoDescription: "",
+      canonicalUrl: "",
+      ogTitle: "",
+      ogDescription: "",
+      robotsIndex: true,
+      robotsFollow: true,
     });
     setIsModalOpen(true);
   };
 
-  const openEditModal = (room: Room) => {
+  const openEditModal = (room: any) => {
     setEditingRoom(room);
     setUploadError(null);
     setFormData({
       name: room.name,
+      slug: room.slug || "",
       type: room.type,
       description: room.description,
       longDescription: room.longDescription || "",
@@ -108,11 +129,19 @@ export default function RoomsManagementPage() {
       maxAdults: room.maxAdults,
       maxChildren: room.maxChildren,
       maxOccupancy: room.maxOccupancy,
+      inventory: room.inventory || 5,
       beds: room.beds || "1 King Bed",
       amenities: room.amenities?.join(", ") || "",
       images: Array.isArray(room.images) ? room.images : [],
       status: room.status,
       featured: room.featured,
+      seoTitle: room.seoTitle || "",
+      seoDescription: room.seoDescription || "",
+      canonicalUrl: room.canonicalUrl || "",
+      ogTitle: room.ogTitle || "",
+      ogDescription: room.ogDescription || "",
+      robotsIndex: room.robotsIndex !== false,
+      robotsFollow: room.robotsFollow !== false,
     });
     setIsModalOpen(true);
   };
@@ -129,32 +158,15 @@ export default function RoomsManagementPage() {
         const file = files[i];
         if (!file.type.startsWith("image/")) continue;
 
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
+        const uploaded = await uploadImageFile(file, {
+          category: "rooms",
+          title:
+            file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ") ||
+            `${formData.name || "Room"} Photo`,
+          altText: `${formData.name || "Royalgrandin Room"} view`,
         });
-
-        const res = await fetch("/api/media", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ") || `${formData.name || "Room"} Photo`,
-            fileData: base64,
-            category: "rooms",
-            fileName: file.name,
-          }),
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || `Upload failed for ${file.name}`);
-        }
-
-        const mediaItem = await res.json();
-        if (mediaItem.url) {
-          newUrls.push(mediaItem.url);
+        if (uploaded.url) {
+          newUrls.push(uploaded.url);
         }
       }
 
@@ -413,7 +425,7 @@ export default function RoomsManagementPage() {
               </div>
 
               <div>
-                <label className="block font-semibold text-charcoal mb-1">Short Description *</label>
+                <label className="block font-semibold text-charcoal mb-1">Short Description (Summary & Meta Fallback) *</label>
                 <textarea
                   required
                   rows={2}
@@ -421,6 +433,19 @@ export default function RoomsManagementPage() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-md bg-background focus:outline-none focus:border-primary"
                   placeholder="Summary of room features..."
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-charcoal mb-1.5">
+                  Full Suite Experience & Highlights (CKEditor 5)
+                </label>
+                <RichTextEditor
+                  value={formData.longDescription}
+                  onChange={(html) => setFormData({ ...formData, longDescription: html })}
+                  minHeight={180}
+                  uploadCategory="rooms"
+                  placeholder="Describe the suite architecture, forest views, inclusions, and sanctuary details..."
                 />
               </div>
 
@@ -617,17 +642,120 @@ export default function RoomsManagementPage() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="checkbox"
-                  id="featured-room"
-                  checked={formData.featured}
-                  onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
-                  className="rounded border-border text-primary focus:ring-primary cursor-pointer"
-                />
-                <label htmlFor="featured-room" className="font-semibold text-charcoal cursor-pointer">
-                  Feature on Homepage
-                </label>
+              <div className="p-4 rounded-lg border border-border bg-background space-y-3">
+                <div className="font-bold text-primary text-[11px] uppercase tracking-wider">
+                  SEO Metadata & URL Slug
+                </div>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">
+                      URL Slug {editingRoom && <span className="text-[10px] text-amber-600">(changing creates 301 redirect)</span>}
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.slug}
+                      onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                      placeholder="auto-generated-from-name"
+                      className="w-full px-3 py-2 border border-border rounded-md bg-white font-mono text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">SEO Title (50–60 chars)</label>
+                    <input
+                      type="text"
+                      value={formData.seoTitle}
+                      onChange={(e) => setFormData({ ...formData, seoTitle: e.target.value })}
+                      placeholder={`${formData.name || "Room"} | Royalgrandin Resort`}
+                      className="w-full px-3 py-2 border border-border rounded-md bg-white"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-charcoal mb-1">Meta Description (120–160 chars)</label>
+                  <input
+                    type="text"
+                    value={formData.seoDescription}
+                    onChange={(e) => setFormData({ ...formData, seoDescription: e.target.value })}
+                    placeholder="Custom search engine description..."
+                    className="w-full px-3 py-2 border border-border rounded-md bg-white"
+                  />
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">Canonical URL</label>
+                    <input
+                      type="text"
+                      value={formData.canonicalUrl}
+                      onChange={(e) => setFormData({ ...formData, canonicalUrl: e.target.value })}
+                      placeholder={formData.slug ? `/rooms/${formData.slug}` : "/rooms/..."}
+                      className="w-full px-3 py-1.5 border border-border rounded-md bg-white font-mono text-[11px]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">OG Title</label>
+                    <input
+                      type="text"
+                      value={formData.ogTitle}
+                      onChange={(e) => setFormData({ ...formData, ogTitle: e.target.value })}
+                      placeholder="Social sharing title"
+                      className="w-full px-3 py-1.5 border border-border rounded-md bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-charcoal mb-1">OG Description</label>
+                    <input
+                      type="text"
+                      value={formData.ogDescription}
+                      onChange={(e) => setFormData({ ...formData, ogDescription: e.target.value })}
+                      placeholder="Social sharing description"
+                      className="w-full px-3 py-1.5 border border-border rounded-md bg-white"
+                    />
+                  </div>
+                </div>
+                {formData.slug && (
+                  <p className="text-[11px] font-mono text-emerald-700">
+                    URL Preview: https://royalgrandin.com/rooms/{formData.slug}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4 pt-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="featured-room"
+                    checked={formData.featured}
+                    onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
+                    className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                  />
+                  <label htmlFor="featured-room" className="font-semibold text-charcoal cursor-pointer">
+                    Feature on Homepage
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="index-room"
+                    checked={formData.robotsIndex}
+                    onChange={(e) => setFormData({ ...formData, robotsIndex: e.target.checked })}
+                    className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                  />
+                  <label htmlFor="index-room" className="font-semibold text-charcoal cursor-pointer">
+                    Allow Google Indexing
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="follow-room"
+                    checked={formData.robotsFollow}
+                    onChange={(e) => setFormData({ ...formData, robotsFollow: e.target.checked })}
+                    className="rounded border-border text-primary focus:ring-primary cursor-pointer"
+                  />
+                  <label htmlFor="follow-room" className="font-semibold text-charcoal cursor-pointer">
+                    Allow Follow
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-border">

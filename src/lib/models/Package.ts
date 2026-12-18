@@ -37,6 +37,15 @@ export interface IPackage extends Document {
   featured: boolean;
   rating: number;
   reviewCount: number;
+  previousSlugs?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
 }
 
 const PackageSchema = new Schema<IPackage>(
@@ -92,6 +101,15 @@ const PackageSchema = new Schema<IPackage>(
     featured: { type: Boolean, default: false },
     rating: { type: Number, default: 4.9 },
     reviewCount: { type: Number, default: 0 },
+    previousSlugs: { type: [String], default: [] },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    ogImage: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

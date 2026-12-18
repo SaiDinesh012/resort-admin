@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Coupon from "@/lib/models/Coupon";
+import { requireAdminApi } from "@/lib/auth";
 
 const initialCoupons = [
   {
@@ -138,6 +139,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const authError = await requireAdminApi(request);
+  if (authError) return authError;
   try {
     await connectDB();
     const body = await request.json();
@@ -175,6 +178,8 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  const authError = await requireAdminApi(request);
+  if (authError) return authError;
   try {
     await connectDB();
     const body = await request.json();
@@ -201,6 +206,8 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const authError = await requireAdminApi(request);
+  if (authError) return authError;
   try {
     await connectDB();
     const { searchParams } = new URL(request.url);

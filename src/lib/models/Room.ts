@@ -23,6 +23,16 @@ export interface IRoom extends Document {
   featured: boolean;
   floorLevel?: string;
   view?: string;
+  inventory?: number;
+  previousSlugs?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
 }
 
 const RoomSchema = new Schema<IRoom>(
@@ -43,6 +53,7 @@ const RoomSchema = new Schema<IRoom>(
     basePrice: { type: Number, required: true },
     weekendPrice: { type: Number, required: true },
     taxRate: { type: Number, default: 18 },
+    inventory: { type: Number, default: 5 },
     status: {
       type: String,
       enum: ["available", "occupied", "maintenance", "blocked"],
@@ -53,6 +64,15 @@ const RoomSchema = new Schema<IRoom>(
     featured: { type: Boolean, default: false },
     floorLevel: { type: String, default: "" },
     view: { type: String, default: "" },
+    previousSlugs: { type: [String], default: [] },
+    seoTitle: { type: String, default: "" },
+    seoDescription: { type: String, default: "" },
+    canonicalUrl: { type: String, default: "" },
+    ogTitle: { type: String, default: "" },
+    ogDescription: { type: String, default: "" },
+    ogImage: { type: String, default: "" },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

@@ -14,6 +14,13 @@ export interface IBlogPost extends Document {
   status: "published" | "draft" | "scheduled";
   seoTitle?: string;
   seoDescription?: string;
+  previousSlugs?: string[];
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
   tags: string[];
   readTime: number;
 }
@@ -73,6 +80,13 @@ const BlogPostSchema = new Schema<IBlogPost>(
     },
     seoTitle: { type: String },
     seoDescription: { type: String },
+    previousSlugs: { type: [String], default: [] },
+    canonicalUrl: { type: String },
+    ogTitle: { type: String },
+    ogDescription: { type: String },
+    ogImage: { type: String },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
     tags: { type: [String], default: [] },
     readTime: { type: Number, default: 5 },
   },
@@ -138,6 +152,8 @@ const AttractionSchema = new Schema<IAttraction>(
 
 export interface IExperience extends Document {
   id: string;
+  slug?: string;
+  previousSlugs?: string[];
   title: string;
   description: string;
   image: string;
@@ -147,11 +163,21 @@ export interface IExperience extends Document {
   featured: boolean;
   status: "active" | "inactive";
   order: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
 }
 
 const ExperienceSchema = new Schema<IExperience>(
   {
     id: { type: String, required: true, unique: true },
+    slug: { type: String, unique: true, sparse: true, index: true },
+    previousSlugs: { type: [String], default: [] },
     title: { type: String, required: true },
     description: { type: String, required: true },
     image: { type: String, required: true },
@@ -169,6 +195,14 @@ const ExperienceSchema = new Schema<IExperience>(
       default: "active",
     },
     order: { type: Number, default: 0 },
+    seoTitle: { type: String },
+    seoDescription: { type: String },
+    canonicalUrl: { type: String },
+    ogTitle: { type: String },
+    ogDescription: { type: String },
+    ogImage: { type: String },
+    robotsIndex: { type: Boolean, default: true },
+    robotsFollow: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

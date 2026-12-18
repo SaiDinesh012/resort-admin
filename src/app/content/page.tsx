@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { Plus, Loader2, X, Check, Trash2, Mail, Phone, Calendar, MessageSquare, Edit3 } from "lucide-react";
+import { Plus, Loader2, X, Check, Trash2, Mail, Phone, Calendar, MessageSquare, Edit3, UploadCloud } from "lucide-react";
+import { RichTextEditor } from "@/components/admin/RichTextEditor";
+import { uploadImageFile } from "@/lib/mediaUpload";
 import type { BlogPost, FAQ, Attraction, Experience } from "@/types/media";
 import { formatCurrency } from "@/lib/utils";
 
@@ -33,21 +35,35 @@ export default function ContentManagementPage() {
   // Form states for creating new content
   const [newExperience, setNewExperience] = useState({
     title: "",
+    slug: "",
     description: "",
     category: "wellness" as Experience["category"],
     duration: "2 hours",
     price: 0,
     image: "",
+    status: "active" as "active" | "inactive",
+    seoTitle: "",
+    seoDescription: "",
   });
 
   const [newBlog, setNewBlog] = useState({
     title: "",
+    slug: "",
     excerpt: "",
     content: "",
     category: "Travel Guide",
     author: "Resort Editorial",
     featuredImage: "",
+    status: "published" as "published" | "draft" | "scheduled",
+    seoTitle: "",
+    seoDescription: "",
+    canonicalUrl: "",
+    ogTitle: "",
+    ogDescription: "",
+    robotsIndex: true,
+    robotsFollow: true,
   });
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [newFAQ, setNewFAQ] = useState({
     question: "",
@@ -134,15 +150,19 @@ export default function ContentManagementPage() {
     }
   };
 
-  const handleStartEditExperience = (exp: Experience) => {
+  const handleStartEditExperience = (exp: Experience & { slug?: string; status?: "active" | "inactive"; seoTitle?: string; seoDescription?: string }) => {
     setEditingId(exp.id);
     setNewExperience({
       title: exp.title,
+      slug: exp.slug || "",
       description: exp.description,
       category: exp.category || "wellness",
       duration: exp.duration || "2 hours",
       price: exp.price || 1500,
       image: exp.image || "",
+      status: exp.status || "active",
+      seoTitle: exp.seoTitle || "",
+      seoDescription: exp.seoDescription || "",
     });
     setIsModalOpen(true);
   };
@@ -180,6 +200,9 @@ export default function ContentManagementPage() {
         setIsModalOpen(false);
         setEditingId(null);
         fetchContent();
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        alert(errData.error || "Failed to save content entry.");
       }
     } catch (err) {
       console.error("Failed to save content", err);
@@ -504,41 +527,191 @@ export default function ContentManagementPage() {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Image URL (Cloudinary or Unsplash) *</label>
-                    <input
-                      type="url"
-                      required
-                      value={newExperience.image}
-                      onChange={(e) => setNewExperience({ ...newExperience, image: e.target.value })}
-                      className="w-full px-3 py-2 border rounded bg-background"
-                    />
+                    <label className="block font-semibold mb-1">Image URL or S3 Upload *</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        required
+                        value={newExperience.image}
+                        onChange={(e) => setNewExperience({ ...newExperience, image: e.target.value })}
+                        className="flex-1 px-3 py-2 border rounded bg-background"
+                        placeholder="https://..."
+                      />
+                      <label className="px-3 py-2 rounded bg-primary text-white font-semibold cursor-pointer inline-flex items-center gap-1 shrink-0">
+                        {uploadingImage ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />}
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              setUploadingImage(true);
+                              const up = await uploadImageFile(f, { category: "activities", title: newExperience.title || f.name });
+                              setNewExperience((prev) => ({ ...prev, image: up.url }));
+                            } catch (err: any) {
+                              alert(err.message);
+                            } finally {
+                              setUploadingImage(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Description *</label>
-                    <textarea
-                      required
-                      rows={3}
+                    <label className="block font-semibold mb-1.5">Experience Description (CKEditor 5) *</label>
+                    <RichTextEditor
                       value={newExperience.description}
-                      onChange={(e) => setNewExperience({ ...newExperience, description: e.target.value })}
-                      className="w-full px-3 py-2 border rounded bg-background"
+                      onChange={(html) => setNewExperience({ ...newExperience, description: html })}
+                      minHeight={160}
+                      uploadCategory="activities"
                     />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t border-border">
+                    <div>
+                      <label className="block font-semibold mb-1">URL Slug (auto if empty)</label>
+                      <input
+                        type="text"
+                        value={newExperience.slug}
+                        onChange={(e) => setNewExperience({ ...newExperience, slug: e.target.value })}
+                        placeholder="ayurvedic-forest-wellness"
+                        className="w-full px-3 py-2 border rounded bg-background font-mono text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Status</label>
+                      <select
+                        value={newExperience.status}
+                        onChange={(e) => setNewExperience({ ...newExperience, status: e.target.value as any })}
+                        className="w-full px-3 py-2 border rounded bg-background"
+                      >
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">SEO Title</label>
+                      <input
+                        type="text"
+                        value={newExperience.seoTitle}
+                        onChange={(e) => setNewExperience({ ...newExperience, seoTitle: e.target.value })}
+                        className="w-full px-3 py-2 border rounded bg-background"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">SEO Description</label>
+                      <input
+                        type="text"
+                        value={newExperience.seoDescription}
+                        onChange={(e) => setNewExperience({ ...newExperience, seoDescription: e.target.value })}
+                        className="w-full px-3 py-2 border rounded bg-background"
+                      />
+                    </div>
                   </div>
                 </>
               )}
 
               {activeTab === "blog" && (
                 <>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Article Title *</label>
+                      <input type="text" required value={newBlog.title} onChange={(e) => setNewBlog({ ...newBlog, title: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">URL Slug (auto if empty)</label>
+                      <input type="text" value={newBlog.slug} onChange={(e) => setNewBlog({ ...newBlog, slug: e.target.value })} placeholder="maredumilli-waterfalls-guide" className="w-full px-3 py-2 border rounded bg-background font-mono text-[11px]" />
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Category</label>
+                      <input type="text" value={newBlog.category} onChange={(e) => setNewBlog({ ...newBlog, category: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Author</label>
+                      <input type="text" value={newBlog.author} onChange={(e) => setNewBlog({ ...newBlog, author: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Status</label>
+                      <select value={newBlog.status} onChange={(e) => setNewBlog({ ...newBlog, status: e.target.value as any })} className="w-full px-3 py-2 border rounded bg-background">
+                        <option value="published">Published</option>
+                        <option value="draft">Draft</option>
+                        <option value="scheduled">Scheduled</option>
+                      </select>
+                    </div>
+                  </div>
                   <div>
-                    <label className="block font-semibold mb-1">Article Title *</label>
-                    <input type="text" required value={newBlog.title} onChange={(e) => setNewBlog({ ...newBlog, title: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    <label className="block font-semibold mb-1">Featured Image URL or S3 Upload *</label>
+                    <div className="flex gap-2">
+                      <input type="url" required value={newBlog.featuredImage} onChange={(e) => setNewBlog({ ...newBlog, featuredImage: e.target.value })} placeholder="https://..." className="flex-1 px-3 py-2 border rounded bg-background" />
+                      <label className="px-3 py-2 rounded bg-primary text-white font-semibold cursor-pointer inline-flex items-center gap-1 shrink-0">
+                        {uploadingImage ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />}
+                        <span>Upload</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              setUploadingImage(true);
+                              const up = await uploadImageFile(f, { category: "blog", title: newBlog.title || f.name });
+                              setNewBlog((prev) => ({ ...prev, featuredImage: up.url }));
+                            } catch (err: any) {
+                              alert(err.message);
+                            } finally {
+                              setUploadingImage(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div>
                     <label className="block font-semibold mb-1">Excerpt *</label>
                     <textarea required rows={2} value={newBlog.excerpt} onChange={(e) => setNewBlog({ ...newBlog, excerpt: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Full Content *</label>
-                    <textarea required rows={4} value={newBlog.content} onChange={(e) => setNewBlog({ ...newBlog, content: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    <label className="block font-semibold mb-1.5">Full Article Content (CKEditor 5) *</label>
+                    <RichTextEditor
+                      value={newBlog.content}
+                      onChange={(html) => setNewBlog({ ...newBlog, content: html })}
+                      minHeight={220}
+                      uploadCategory="blog"
+                    />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t border-border">
+                    <div>
+                      <label className="block font-semibold mb-1">SEO Title</label>
+                      <input type="text" value={newBlog.seoTitle} onChange={(e) => setNewBlog({ ...newBlog, seoTitle: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">SEO Meta Description</label>
+                      <input type="text" value={newBlog.seoDescription} onChange={(e) => setNewBlog({ ...newBlog, seoDescription: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Canonical URL</label>
+                      <input type="text" value={newBlog.canonicalUrl} onChange={(e) => setNewBlog({ ...newBlog, canonicalUrl: e.target.value })} placeholder={newBlog.slug ? `/blog/${newBlog.slug}` : "/blog/..."} className="w-full px-3 py-2 border rounded bg-background font-mono text-[11px]" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">OG Title</label>
+                      <input type="text" value={newBlog.ogTitle} onChange={(e) => setNewBlog({ ...newBlog, ogTitle: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                      <input type="checkbox" checked={newBlog.robotsIndex} onChange={(e) => setNewBlog({ ...newBlog, robotsIndex: e.target.checked })} className="accent-primary" />
+                      Allow Index
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                      <input type="checkbox" checked={newBlog.robotsFollow} onChange={(e) => setNewBlog({ ...newBlog, robotsFollow: e.target.checked })} className="accent-primary" />
+                      Allow Follow
+                    </label>
                   </div>
                 </>
               )}
@@ -550,8 +723,13 @@ export default function ContentManagementPage() {
                     <input type="text" required value={newFAQ.question} onChange={(e) => setNewFAQ({ ...newFAQ, question: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Answer *</label>
-                    <textarea required rows={3} value={newFAQ.answer} onChange={(e) => setNewFAQ({ ...newFAQ, answer: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    <label className="block font-semibold mb-1">Answer (CKEditor 5) *</label>
+                    <RichTextEditor
+                      value={newFAQ.answer}
+                      onChange={(html) => setNewFAQ({ ...newFAQ, answer: html })}
+                      minHeight={130}
+                      uploadCategory="resort"
+                    />
                   </div>
                 </>
               )}
@@ -562,13 +740,24 @@ export default function ContentManagementPage() {
                     <label className="block font-semibold mb-1">Attraction Name *</label>
                     <input type="text" required value={newAttraction.name} onChange={(e) => setNewAttraction({ ...newAttraction, name: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Distance / Duration *</label>
-                    <input type="text" required value={newAttraction.distance} onChange={(e) => setNewAttraction({ ...newAttraction, distance: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Distance *</label>
+                      <input type="text" required value={newAttraction.distance} onChange={(e) => setNewAttraction({ ...newAttraction, distance: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Travel Duration *</label>
+                      <input type="text" required value={newAttraction.duration} onChange={(e) => setNewAttraction({ ...newAttraction, duration: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    </div>
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Description *</label>
-                    <textarea required rows={3} value={newAttraction.description} onChange={(e) => setNewAttraction({ ...newAttraction, description: e.target.value })} className="w-full px-3 py-2 border rounded bg-background" />
+                    <label className="block font-semibold mb-1.5">Description (CKEditor 5) *</label>
+                    <RichTextEditor
+                      value={newAttraction.description}
+                      onChange={(html) => setNewAttraction({ ...newAttraction, description: html })}
+                      minHeight={140}
+                      uploadCategory="activities"
+                    />
                   </div>
                 </>
               )}
