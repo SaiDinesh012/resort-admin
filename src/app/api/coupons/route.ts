@@ -54,14 +54,7 @@ export async function GET(request: Request) {
       const code = validateCode.trim().toUpperCase();
       const amount = parseFloat(amountStr || "0") || 0;
 
-      let coupon = await Coupon.findOne({ code });
-      if (!coupon) {
-        // Check fallback initial coupons
-        const fallback = initialCoupons.find((c) => c.code === code);
-        if (fallback) {
-          coupon = await Coupon.create(fallback as any);
-        }
-      }
+      const coupon = await Coupon.findOne({ code });
 
       if (!coupon) {
         return NextResponse.json(
@@ -124,12 +117,8 @@ export async function GET(request: Request) {
       });
     }
 
-    // 2. List mode
-    let coupons = await Coupon.find({}).sort({ createdAt: -1 });
-    if (coupons.length === 0) {
-      await Coupon.insertMany(initialCoupons);
-      coupons = await Coupon.find({}).sort({ createdAt: -1 });
-    }
+    // 2. List mode (returns real DB records only; never auto-seeds dummy coupons)
+    const coupons = await Coupon.find({}).sort({ createdAt: -1 });
 
     return NextResponse.json(coupons);
   } catch (error: any) {
